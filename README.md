@@ -47,6 +47,22 @@ resp, err := httpc.New().
     Do()
 ```
 
+### Get Raw Response (String or Bytes)
+
+```go
+// Get response as string - perfect for printing JSON
+jsonStr, err := httpc.New().
+    Get("https://api.example.com/users").
+    String()
+
+fmt.Println(jsonStr)  // {"id": 1, "name": "John", ...}
+
+// Or as bytes
+data, err := httpc.New().
+    Get("https://api.example.com/users").
+    Bytes()
+```
+
 ### Decode JSON Response
 
 ```go
@@ -148,18 +164,19 @@ client := httpc.New().
 Add cross-cutting concerns like authentication, logging, or metrics:
 
 ```go
+import "net/http"
+
 // Authentication middleware
-authMiddleware := func(req *httpc.Request, next httpc.Handler) (*httpc.Response, error) {
-    token, _ := getToken()
-    req.Header("Authorization", "Bearer " + token)
+authMiddleware := func(req *http.Request, next httpc.HTTPHandler) (*httpc.Response, error) {
+    req.Header.Set("Authorization", "Bearer " + getToken())
     return next(req)
 }
 
 // Logging middleware
-loggingMiddleware := func(req *httpc.Request, next httpc.Handler) (*httpc.Response, error) {
+loggingMiddleware := func(req *http.Request, next httpc.HTTPHandler) (*httpc.Response, error) {
     start := time.Now()
     resp, err := next(req)
-    log.Printf("Request took %v", time.Since(start))
+    log.Printf("%s %s took %v", req.Method, req.URL, time.Since(start))
     return resp, err
 }
 
@@ -243,6 +260,27 @@ resp, err := client.Post("/users").
 
 ## Response Handling
 
+### Quick Methods (One-liners)
+
+These methods execute the request and return the result directly:
+
+```go
+// Get raw JSON string - no decoding needed
+jsonStr, err := client.Get("/users").String()
+fmt.Println(jsonStr)  // prints raw JSON
+
+// Get raw bytes
+data, err := client.Get("/file").Bytes()
+
+// Decode JSON directly
+var users []User
+err := client.Get("/users").DecodeJSON(&users)
+```
+
+### Full Response Access
+
+For more control, use `.Do()` to get the full response:
+
 ```go
 resp, err := client.Get("/users").Do()
 if err != nil {
@@ -263,11 +301,11 @@ fmt.Println(resp.Header("Content-Type"))
 fmt.Println(resp.ContentType())
 fmt.Println(resp.ContentLength())
 
-// Body
-body, _ := resp.String()    // As string
-bytes, _ := resp.Bytes()    // As []byte
+// Body (multiple ways)
+body, _ := resp.String()    // As string (for printing/logging)
+bytes, _ := resp.Bytes()    // As []byte (for binary data)
 var data MyStruct
-resp.JSON(&data)            // Decode JSON
+resp.JSON(&data)            // Decode JSON into struct
 
 // Cookies
 cookies := resp.Cookies()
